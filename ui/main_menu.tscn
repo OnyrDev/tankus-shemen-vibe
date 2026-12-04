@@ -1,7 +1,9 @@
 [gd_scene format=3 uid="uid://bre3o1eme0meb"]
 
 [ext_resource type="Script" uid="uid://cmx8qnxuvh31c" path="res://ui/main_menu.gd" id="1_main_menu"]
+[ext_resource type="FontFile" uid="uid://dhle31g4i81py" path="res://assets/fonts/SouthGhetto.ttf" id="2_font_southghetto"]
 [ext_resource type="PackedScene" path="res://tank/tank_visuals.tscn" id="2_visuals"]
+[ext_resource type="Texture2D" uid="uid://dh2kib6lm13oo" path="res://assets/ui/main_menu_image.png" id="2_wk0pr"]
 
 [sub_resource type="Environment" id="Environment_menu"]
 background_mode = 1
@@ -55,7 +57,29 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_main_menu")
 
+[node name="BackgroundArt" type="TextureRect" parent="." unique_id=987123456]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("2_wk0pr")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="BackgroundTint" type="ColorRect" parent="." unique_id=987123457]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.07, 0.25)
+
 [node name="Showroom3D" type="Node3D" parent="." unique_id=1804785756]
+visible = false
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="Showroom3D" unique_id=1399432083]
 environment = SubResource("Environment_menu")
@@ -98,13 +122,6 @@ fov = 48.0
 
 [node name="UILayer" type="CanvasLayer" parent="." unique_id=1064491095]
 
-[node name="LeftBackground" type="ColorRect" parent="UILayer" unique_id=140906421]
-anchors_preset = 9
-anchor_bottom = 1.0
-offset_right = 490.0
-grow_vertical = 2
-color = Color(0.04, 0.05, 0.08, 0.78)
-
 [node name="LeftMargin" type="MarginContainer" parent="UILayer" unique_id=2027216054]
 anchors_preset = 9
 anchor_bottom = 1.0
@@ -125,15 +142,10 @@ theme_override_constants/separation = 2
 
 [node name="Title" type="Label" parent="UILayer/LeftMargin/VBox/Header" unique_id=2078795437]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.2, 0.85, 1, 1)
-theme_override_font_sizes/font_size = 46
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("2_font_southghetto")
+theme_override_font_sizes/font_size = 110
 text = "TANKUS"
-
-[node name="Subtitle" type="Label" parent="UILayer/LeftMargin/VBox/Header" unique_id=353263818]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.65, 0.75, 0.9, 1)
-theme_override_font_sizes/font_size = 13
-text = "FAST-PACED ARENA COMBAT // PHASE 7"
 
 [node name="HSeparator" type="HSeparator" parent="UILayer/LeftMargin/VBox" unique_id=1329955581]
 layout_mode = 2
@@ -249,7 +261,7 @@ text = "🗺️ ВЫБОР КАРТЫ АРЕНЫ"
 [node name="HSeparator" type="HSeparator" parent="UILayer/ModalsContainer/MapSelectPanel/Margin/VBox" unique_id=1469296058]
 layout_mode = 2
 
-[node name="MapListScroll" type="ScrollContainer" parent="UILayer/ModalsContainer/MapSelectPanel/Margin/VBox"]
+[node name="MapListScroll" type="ScrollContainer" parent="UILayer/ModalsContainer/MapSelectPanel/Margin/VBox" unique_id=856638759]
 custom_minimum_size = Vector2(0, 180)
 layout_mode = 2
 size_flags_vertical = 3
@@ -348,7 +360,7 @@ custom_minimum_size = Vector2(180, 36)
 layout_mode = 2
 text = "🛡️ Создать сервер"
 
-[node name="ChkAllowAdmin" type="CheckBox" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox"]
+[node name="ChkAllowAdmin" type="CheckBox" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox" unique_id=1899455327]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Разрешить админ-панель (F3) в сетевой игре"

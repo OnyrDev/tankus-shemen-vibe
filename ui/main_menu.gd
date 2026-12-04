@@ -47,7 +47,8 @@ const MAP_INFO: Dictionary = {
 	}
 }
 
-# --- 3D Showroom ---
+# --- Фоновый арт и визуал ---
+@onready var background_texture: TextureRect = get_node_or_null("%BackgroundArt")
 @onready var showroom_tank: Node3D = get_node_or_null("Showroom3D/ShowroomTank")
 @onready var showroom_turret: Node3D = get_node_or_null("Showroom3D/ShowroomTank/TurretMount")
 
