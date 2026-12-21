@@ -44,6 +44,7 @@ var _pnl_round_end: PanelContainer = null
 var _lbl_round_end_title: Label = null
 var _lbl_round_end_sub: Label = null
 var _pnl_waiting_draft: PanelContainer = null
+var _lbl_waiting_draft: Label = null
 var _pnl_spectator: PanelContainer = null
 var _lbl_spectator_name: Label = null
 var _pnl_match_end: PanelContainer = null
@@ -54,6 +55,8 @@ var _btn_lobby: Button = null
 
 # Серверное отслеживание драфта
 var _pending_draft_peers: Array[int] = []
+var _draft_timer: float = 0.0
+var _draft_last_broadcast_sec: int = -1
 var _countdown_timer: float = 0.0
 var _countdown_value: int = 3
 var _round_check_timer: float = 0.0
@@ -61,7 +64,16 @@ var _round_check_timer: float = 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_create_ui_overlays()
-	Game.match_state_changed.connect(_on_game_state_changed)
+	if not Game.match_state_changed.is_connected(_on_game_state_changed):
+		Game.match_state_changed.connect(_on_game_state_changed)
+	if not Network.peer_disconnected.is_connected(_on_peer_disconnected):
+		Network.peer_disconnected.connect(_on_peer_disconnected)
+
+func _exit_tree() -> void:
+	if Game and Game.match_state_changed.is_connected(_on_game_state_changed):
+		Game.match_state_changed.disconnect(_on_game_state_changed)
+	if Network and Network.peer_disconnected.is_connected(_on_peer_disconnected):
+		Network.peer_disconnected.disconnect(_on_peer_disconnected)
 
 func _is_server() -> bool:
 	return Network.is_server()
@@ -144,12 +156,12 @@ func _create_ui_overlays() -> void:
 	wd_style.corner_radius_bottom_left = 8
 	_pnl_waiting_draft.add_theme_stylebox_override("panel", wd_style)
 
-	var wd_lbl := Label.new()
-	wd_lbl.text = "Вы победили в раунде!\nОжидание выбора способностей проигравшими соперниками..."
-	wd_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	wd_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	wd_lbl.add_theme_font_size_override("font_size", 15)
-	_pnl_waiting_draft.add_child(wd_lbl)
+	_lbl_waiting_draft = Label.new()
+	_lbl_waiting_draft.text = "Вы победили в раунде!\nОжидание выбора способностей проигравшими соперниками..."
+	_lbl_waiting_draft.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_waiting_draft.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lbl_waiting_draft.add_theme_font_size_override("font_size", 15)
+	_pnl_waiting_draft.add_child(_lbl_waiting_draft)
 	_ui_layer.add_child(_pnl_waiting_draft)
 
 	# 4. Панель спектатора (SPECTATOR)
@@ -339,9 +351,13 @@ func _server_start_draft_phase(all_draft: bool) -> void:
 
 	# Если по какой-то причине драфтовать некому (например 1 игрок в соло-тесте), сразу переходим к отсчету
 	if _pending_draft_peers.is_empty():
+		_draft_timer = 0.0
+		_draft_last_broadcast_sec = -1
 		_server_start_countdown()
 		return
 
+	_draft_timer = maxf(0.0, Game.rules.draft_timeout_sec)
+	_draft_last_broadcast_sec = int(ceil(_draft_timer)) if _draft_timer > 0.0 else -1
 	s2c_start_draft.rpc(_pending_draft_peers)
 
 func _server_draft_bot(player: PlayerInfo) -> void:
@@ -358,29 +374,80 @@ func _server_draft_bot(player: PlayerInfo) -> void:
 		if Network.is_multiplayer_active():
 			tank.net_sync.s2c_card_added.rpc(card.id)
 
+func _server_auto_pick_card_for_peer(peer_id: int) -> CardDefinition:
+	if not spawned_tanks_container:
+		return null
+	var tank := spawned_tanks_container.get_node_or_null("Tank_%d" % peer_id) as Tank
+	if tank == null or tank.build == null:
+		return null
+
+	var offer := CardDatabase.generate_draft_offer(tank.build, 1)
+	if offer.is_empty():
+		return null
+
+	var card: CardDefinition = offer[0]
+	tank.build.add_card(card)
+	if tank.net_sync:
+		if tank.stats:
+			tank.net_sync.synced_tank_scale = tank.stats.tank_scale
+		if Network.is_multiplayer_active():
+			tank.net_sync.s2c_card_added.rpc(card.id, true)
+	return card
+
+func _server_handle_draft_timeout() -> void:
+	if not _is_server() or current_state != State.DRAFT:
+		return
+
+	var timed_out_peers := _pending_draft_peers.duplicate()
+	for peer_id in timed_out_peers:
+		_server_auto_pick_card_for_peer(peer_id)
+
+	_server_force_finish_draft()
+
+func _on_peer_disconnected(peer_id: int) -> void:
+	if not _is_server() or current_state != State.DRAFT:
+		return
+	if not _pending_draft_peers.has(peer_id):
+		return
+
+	_pending_draft_peers.erase(peer_id)
+	if _pending_draft_peers.is_empty():
+		_draft_timer = 0.0
+		_draft_last_broadcast_sec = -1
+		s2c_close_all_drafts.rpc()
+		_server_start_countdown()
+
 func _server_force_finish_draft() -> void:
 	if current_state != State.DRAFT:
 		return
 	_pending_draft_peers.clear()
+	_draft_timer = 0.0
+	_draft_last_broadcast_sec = -1
 	s2c_close_all_drafts.rpc()
 	_server_start_countdown()
 
 @rpc("any_peer", "reliable")
-func c2s_report_draft_chosen(card_id: String) -> void:
-	if not _is_server():
+func c2s_report_draft_chosen(_card_id: String) -> void:
+	if not _is_server() or current_state != State.DRAFT:
 		return
 
 	var sender_id := multiplayer.get_remote_sender_id()
+	if not _pending_draft_peers.has(sender_id):
+		return
 	_pending_draft_peers.erase(sender_id)
 
 	# Если все драфтующие сделали выбор, запускаем раунд
-	if _pending_draft_peers.is_empty() and current_state == State.DRAFT:
+	if _pending_draft_peers.is_empty():
+		_draft_timer = 0.0
+		_draft_last_broadcast_sec = -1
 		s2c_close_all_drafts.rpc()
 		_server_start_countdown()
 
 func _server_start_countdown() -> void:
 	current_state = State.COUNTDOWN
 	Game.set_match_state("COUNTDOWN")
+	_draft_timer = 0.0
+	_draft_last_broadcast_sec = -1
 
 	# Спавним/расставляем и сбрасываем танки перед раундом
 	_server_reset_and_place_tanks()
@@ -434,7 +501,17 @@ func _process(delta: float) -> void:
 	if not _is_server():
 		return
 
-	if current_state == State.COUNTDOWN:
+	if current_state == State.DRAFT:
+		if _draft_timer > 0.0:
+			_draft_timer = maxf(0.0, _draft_timer - delta)
+			var sec_left := int(ceil(_draft_timer))
+			if sec_left != _draft_last_broadcast_sec:
+				_draft_last_broadcast_sec = sec_left
+				s2c_draft_timer_tick.rpc(sec_left)
+			if _draft_timer <= 0.0:
+				_server_handle_draft_timeout()
+
+	elif current_state == State.COUNTDOWN:
 		_countdown_timer += delta
 		if _countdown_timer >= 1.0:
 			_countdown_timer = 0.0
@@ -619,30 +696,58 @@ func s2c_start_draft(eligible_peer_ids: Array) -> void:
 		lobby.close_lobby()
 	_hide_all_overlays()
 
+	var init_sec := int(ceil(maxf(0.0, Game.rules.draft_timeout_sec)))
 	var my_id := _get_unique_id()
 	if eligible_peer_ids.has(my_id):
 		# Локальный игрок драфтит
 		var my_tank := _get_local_tank()
 		if card_draft and my_tank:
 			card_draft.open_draft(my_tank)
+			if init_sec > 0:
+				card_draft.set_countdown_seconds(init_sec)
 			if not card_draft.card_selected.is_connected(_on_card_draft_selected):
 				card_draft.card_selected.connect(_on_card_draft_selected, CONNECT_ONE_SHOT)
 	else:
 		# Локальный игрок победил и ожидает
 		if _pnl_waiting_draft:
+			_update_waiting_draft_label(init_sec)
 			_pnl_waiting_draft.visible = true
+
+@rpc("authority", "unreliable", "call_local")
+func s2c_draft_timer_tick(seconds_left: int) -> void:
+	if current_state != State.DRAFT:
+		return
+	if card_draft and card_draft.visible:
+		card_draft.set_countdown_seconds(seconds_left)
+	if _pnl_waiting_draft and _pnl_waiting_draft.visible:
+		_update_waiting_draft_label(seconds_left)
+
+func _update_waiting_draft_label(seconds_left: int) -> void:
+	if not _lbl_waiting_draft:
+		return
+	if seconds_left > 0:
+		_lbl_waiting_draft.text = "Вы победили в раунде!\nОжидание выбора способностей проигравшими... (%d с)" % seconds_left
+	else:
+		_lbl_waiting_draft.text = "Вы победили в раунде!\nОжидание выбора способностей проигравшими соперниками..."
 
 @rpc("authority", "reliable", "call_local")
 func s2c_close_all_drafts() -> void:
-	if card_draft and card_draft.visible:
-		card_draft.close_draft()
+	if card_draft:
+		if card_draft.card_selected.is_connected(_on_card_draft_selected):
+			card_draft.card_selected.disconnect(_on_card_draft_selected)
+		if card_draft.visible:
+			card_draft.close_draft()
 	if _pnl_waiting_draft:
 		_pnl_waiting_draft.visible = false
 
 func _on_card_draft_selected(card_def: CardDefinition) -> void:
+	if current_state != State.DRAFT:
+		return
 	if _is_server():
 		_pending_draft_peers.erase(_get_unique_id())
-		if _pending_draft_peers.is_empty() and current_state == State.DRAFT:
+		if _pending_draft_peers.is_empty():
+			_draft_timer = 0.0
+			_draft_last_broadcast_sec = -1
 			s2c_close_all_drafts.rpc()
 			_server_start_countdown()
 	else:

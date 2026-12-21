@@ -527,12 +527,13 @@ func c2s_choose_card(card_id: String) -> void:
 
 
 @rpc("authority", "reliable")
-func s2c_card_added(card_id: String) -> void:
+func s2c_card_added(card_id: String, apply_to_owner: bool = false) -> void:
 	if _is_server() or not _tank or not _tank.build:
 		return
 
 	# Локальный владелец уже добавил карту в локальном интерфейсе драфта, не дублируем
-	if _is_local_owner:
+	# (кроме серверного авто-пика по таймауту, когда apply_to_owner == true)
+	if _is_local_owner and not apply_to_owner:
 		return
 
 	var card_def := CardDatabase.get_card(card_id)

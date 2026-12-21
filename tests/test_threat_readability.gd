@@ -3,7 +3,7 @@ extends Node
 ## Комплексный автотест читаемости угроз в 3D (TANKUS):
 ## 1. ThreatIndicatorHUD (азимут, живой доворот камеры, дуги урона от рикошета/взрыва, подавление DoT,
 ##    проактивные шевроны снарядов, 1-рикошетный расчёт от стены, кластеризация дроби, Ground Slam и JumpMine).
-## 2. GroundTelegraph3D & TankAirTelegraph (Decal cull_mask=1, прыжковый маркер, радиус Ground Slam по стакам,
+## 2. GroundTelegraph3D & TankAirTelegraph (Decal cull_mask=1, скрытие маркера без Ground Slam, радиус Ground Slam по стакам,
 ##    разделение враг/союзник, BurgerTerminal маркер приземления и зоны подбора).
 ## 3. TankAppearance Silhouettes (сглаженные нормали без разрывов на рёбрах, Fresnel Rim + Outline,
 ##    профили контраста SELF vs ENEMY, бесконфликтная работа с Hit Flash и Wallhack).
@@ -263,13 +263,13 @@ func _run() -> void:
 	enemy_tank.air_telegraph.evaluate_state(0.016)
 	_check(not enemy_tank.air_telegraph.get_telegraph().visible, "Grounded tank hides air landing telegraph")
 
-	# Обычный прыжок без Ground Slam
+	# Обычный прыжок без Ground Slam не должен рисовать круг приземления
 	enemy_tank.global_position = Vector3(0.0, 3.2, -14.0)
 	enemy_tank.air_telegraph.evaluate_state(0.016)
 	var enemy_tel := enemy_tank.air_telegraph.get_telegraph()
 	_check(
-		enemy_tel.visible and enemy_tel.preset == GroundTelegraph3D.Preset.NEUTRAL_DROP and is_equal_approx(enemy_tel.radius, 0.95),
-		"Airborne tank without Ground Slam projects compact NEUTRAL_DROP ground ring"
+		not enemy_tel.visible and not enemy_tank.air_telegraph.is_slam_airborne(),
+		"Airborne tank without Ground Slam hides ground landing ring"
 	)
 
 	# Добавляем 1 и 2 стака Ground Slam врагу и переносим его за спину игрока для проверки связки с HUD
