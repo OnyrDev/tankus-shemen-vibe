@@ -48,23 +48,16 @@ func _incinerate_tank(tank: Tank) -> void:
 		return
 	if not tank.is_active:
 		return
-	
-	# Снимаем щит/блок, если танк пытался защититься от расплавленного металла
-	if tank.block:
-		tank.block.set("_is_blocking", false)
-	
-	# Наносим смертельный урон (вызовет взрыв, отключит танк и запустит таймер респавна)
+	if Network and Network.is_multiplayer_active() and not Network.is_server():
+		return
+
+	# Мгновенная смерть от расплавленного металла в обход блока и спасбросков
 	if tank.health:
-		if tank.health.is_alive():
-			var damaged := tank.health.take_damage(fatal_damage, null)
-			if not damaged or tank.health.is_alive():
-				tank.health._die(null)
-		else:
-			tank.health._die(null)
+		tank.health.kill_environmental()
 	else:
 		_spawn_lava_explosion(tank.global_position)
 		tank.is_active = false
-	
+
 	tank_incinerated.emit(tank)
 	
 	# Уведомляем базовую арену о падении в расплав для совместимости

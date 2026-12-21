@@ -1,7 +1,7 @@
 class_name TankAirTelegraph
 extends Node3D
 
-## Трекер воздушного положения танка для проекции 3D-маркера приземления и зоны Ground Slam.
+## Трекер воздушного положения танка для проекции 3D-зоны удара Ground Slam.
 ## Работает единообразно в соло, на сервере и для интерполируемых удалённых танков на клиентах
 ## (определяет высоту над рельефом по лучу маски 1 и пику траектории прыжка без лишнего трафика).
 
@@ -105,11 +105,7 @@ func evaluate_state(delta: float) -> void:
 	else:
 		_is_slam_threat = false
 		_current_slam_radius = 0.0
-		var t_scale := _tank.stats.tank_scale if _tank.stats else 1.0
-		var drop_radius := 0.95 * t_scale
-		var drop_span := maxf(1.6, potential_fall_dist)
-		var drop_prog := clampf(1.0 - (_height_above_ground / drop_span), 0.25, 0.96)
-		_telegraph.update_tracked(_ground_point, drop_radius, drop_prog, true, GroundTelegraph3D.Preset.NEUTRAL_DROP)
+		_telegraph.update_tracked(Vector3.ZERO, 1.0, 0.0, false, GroundTelegraph3D.Preset.NEUTRAL_DROP)
 
 func reset_tracking() -> void:
 	var y_now := _tank.global_position.y if is_instance_valid(_tank) else 0.0

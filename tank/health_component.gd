@@ -75,6 +75,33 @@ func take_damage(amount: float, attacker: Node = null, source_pos: Variant = nul
 
 	return true
 
+## Мгновенная летальная смерть от окружения (пропасть, яма, кипящая печь).
+## Игнорирует активный щит и спасбросок Phoenix, обнуляет HP и синхронизирует смерть в сети.
+func kill_environmental() -> void:
+	if _tank and not _tank.is_active:
+		return
+	if current_health <= 0.0 and (_tank == null or not _tank.is_active):
+		return
+
+	if _tank and _tank.block:
+		_tank.block.set("_is_blocking", false)
+
+	var actual_damage := maxf(current_health, 0.0)
+	current_health = 0.0
+
+	if actual_damage > 0.0:
+		damage_taken.emit(actual_damage, null)
+		damage_taken_from.emit(actual_damage, null, false, Vector3.ZERO)
+		if _tank and _tank.events:
+			_tank.events.emit_damage_taken(actual_damage, null)
+	health_changed.emit(0.0, max_health)
+
+	_die(null)
+
+	if _tank and _tank.net_sync:
+		_tank.net_sync.synced_health = 0.0
+		_tank.net_sync.synced_is_active = false
+
 func heal(amount: float) -> void:
 	if current_health <= 0.0:
 		return

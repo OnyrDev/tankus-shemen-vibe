@@ -2,7 +2,7 @@ class_name CardDraft
 extends CanvasLayer
 
 ## Экран выбора способностей (Card Draft) в стиле ROUNDS.
-## Показывает 5 карт, поддерживает клик и клавиши 1-5 без ограничения по времени.
+## Показывает 5 карт, поддерживает клик, клавиши 1-5 и опциональный таймер обратного отсчета в матче.
 
 signal card_selected(card_def: CardDefinition)
 
@@ -14,10 +14,37 @@ var _current_offer: Array[CardDefinition] = []
 var _target_tank: Tank = null
 var _is_draft_active: bool = false
 var _card_panels: Array[Control] = []
+var _timer_label: Label = null
 
 func _ready() -> void:
 	visible = false
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_ensure_timer_label()
+
+func _ensure_timer_label() -> void:
+	if _timer_label:
+		return
+	var header := get_node_or_null("VBox/Header")
+	if not header:
+		return
+	_timer_label = Label.new()
+	_timer_label.name = "TimerLabel"
+	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_timer_label.add_theme_font_size_override("font_size", 18)
+	_timer_label.modulate = Color(1.0, 0.85, 0.25)
+	_timer_label.visible = false
+	header.add_child(_timer_label)
+
+func set_countdown_seconds(seconds: int) -> void:
+	_ensure_timer_label()
+	if not _timer_label:
+		return
+	if seconds < 0:
+		_timer_label.visible = false
+		return
+	_timer_label.visible = true
+	_timer_label.text = "ОСТАЛОСЬ: %d С" % seconds
+	_timer_label.modulate = Color(1.0, 0.35, 0.25) if seconds <= 5 else Color(1.0, 0.85, 0.25)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not _is_draft_active:
@@ -40,6 +67,7 @@ func open_draft(tank: Tank, custom_offer: Array[CardDefinition] = []) -> void:
 	_target_tank = tank
 	_is_draft_active = true
 	visible = true
+	set_countdown_seconds(-1)
 
 	if custom_offer.is_empty():
 		var build: TankBuild = tank.build if tank else null
@@ -56,6 +84,7 @@ func close_draft() -> void:
 	_is_draft_active = false
 	visible = false
 	_current_offer.clear()
+	set_countdown_seconds(-1)
 	# Возвращаем захват мыши для TPS управления
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
