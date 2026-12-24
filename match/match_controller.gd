@@ -44,7 +44,6 @@ var _pnl_round_end: PanelContainer = null
 var _lbl_round_end_title: Label = null
 var _lbl_round_end_sub: Label = null
 var _pnl_waiting_draft: PanelContainer = null
-var _lbl_waiting_draft: Label = null
 var _pnl_spectator: PanelContainer = null
 var _lbl_spectator_name: Label = null
 var _pnl_match_end: PanelContainer = null
@@ -53,10 +52,19 @@ var _lbl_match_end_scores: Label = null
 var _btn_rematch: Button = null
 var _btn_lobby: Button = null
 
-# Серверное отслеживание драфта
+# Серверное отслеживание поочерёдного драфта
+@export var draft_reveal_delay_sec: float = 1.4
+
 var _pending_draft_peers: Array[int] = []
-var _draft_timer: float = 0.0
-var _draft_last_broadcast_sec: int = -1
+var _draft_order: Array[int] = []
+var _draft_active_peer: int = -1
+var _draft_current_offer_ids: Array[String] = []
+var _draft_pick_history: Array[Dictionary] = []
+var _draft_turn_locked: bool = false
+var _draft_turn_token: int = 0
+var _draft_was_all_draft: bool = true
+var _last_sent_hover_index: int = -2
+
 var _countdown_timer: float = 0.0
 var _countdown_value: int = 3
 var _round_check_timer: float = 0.0
@@ -156,12 +164,12 @@ func _create_ui_overlays() -> void:
 	wd_style.corner_radius_bottom_left = 8
 	_pnl_waiting_draft.add_theme_stylebox_override("panel", wd_style)
 
-	_lbl_waiting_draft = Label.new()
-	_lbl_waiting_draft.text = "Вы победили в раунде!\nОжидание выбора способностей проигравшими соперниками..."
-	_lbl_waiting_draft.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_waiting_draft.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_lbl_waiting_draft.add_theme_font_size_override("font_size", 15)
-	_pnl_waiting_draft.add_child(_lbl_waiting_draft)
+	var wd_lbl := Label.new()
+	wd_lbl.text = "Вы победили в раунде!\nОжидание выбора способностей проигравшими соперниками..."
+	wd_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wd_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	wd_lbl.add_theme_font_size_override("font_size", 15)
+	_pnl_waiting_draft.add_child(wd_lbl)
 	_ui_layer.add_child(_pnl_waiting_draft)
 
 	# 4. Панель спектатора (SPECTATOR)
@@ -278,7 +286,7 @@ func start_new_match() -> void:
 	Game.is_solo_practice = false
 	current_round = 0
 	last_round_winner_id = -1
-	_pending_draft_peers.clear()
+	_reset_draft_state()
 
 	# Сбрасываем очки побед у всех игроков
 	for p in Network.get_all_players():
@@ -322,12 +330,24 @@ func _server_prepare_round() -> void:
 		# Во 2+ раундах драфтят только проигравшие
 		_server_start_draft_phase(false)
 
+func _reset_draft_state() -> void:
+	_draft_turn_token += 1
+	_pending_draft_peers.clear()
+	_draft_order.clear()
+	_draft_active_peer = -1
+	_draft_current_offer_ids.clear()
+	_draft_pick_history.clear()
+	_draft_turn_locked = false
+	_last_sent_hover_index = -2
+
 func _server_start_draft_phase(all_draft: bool) -> void:
 	current_state = State.DRAFT
 	Game.set_match_state("DRAFT")
 
-	_pending_draft_peers.clear()
+	_reset_draft_state()
+	_draft_was_all_draft = all_draft
 	var all_players := Network.get_all_players()
+	var human_drafters: Array[PlayerInfo] = []
 
 	for p in all_players:
 		if not (p is PlayerInfo):
@@ -345,109 +365,240 @@ func _server_start_draft_phase(all_draft: bool) -> void:
 
 		if should_draft:
 			if p.is_bot:
-				_server_draft_bot(p)
+				var bot_card := _server_draft_bot(p)
+				if bot_card:
+					_draft_pick_history.append(_make_pick_history_entry(p.peer_id, bot_card.id))
 			else:
-				_pending_draft_peers.append(p.peer_id)
+				human_drafters.append(p)
 
-	# Если по какой-то причине драфтовать некому (например 1 игрок в соло-тесте), сразу переходим к отсчету
+	# Отстающие по победам выбирают первыми; при равном счёте порядок случайный.
+	human_drafters.shuffle()
+	human_drafters.sort_custom(func(a: PlayerInfo, b: PlayerInfo) -> bool:
+		return a.round_wins < b.round_wins
+	)
+
+	for p in human_drafters:
+		_draft_order.append(p.peer_id)
+		_pending_draft_peers.append(p.peer_id)
+
+	# Если драфтовать некому (например, 0 людей), сразу переходим к отсчёту
 	if _pending_draft_peers.is_empty():
-		_draft_timer = 0.0
-		_draft_last_broadcast_sec = -1
 		_server_start_countdown()
 		return
 
-	_draft_timer = maxf(0.0, Game.rules.draft_timeout_sec)
-	_draft_last_broadcast_sec = int(ceil(_draft_timer)) if _draft_timer > 0.0 else -1
-	s2c_start_draft.rpc(_pending_draft_peers)
+	_server_begin_next_draft_turn()
 
-func _server_draft_bot(player: PlayerInfo) -> void:
-	if not spawned_tanks_container:
+func _server_begin_next_draft_turn() -> void:
+	if not _is_server() or current_state != State.DRAFT:
 		return
+
+	_draft_turn_locked = false
+	_draft_current_offer_ids.clear()
+	_draft_active_peer = -1
+	_last_sent_hover_index = -2
+
+	# Пропускаем игроков, которые отключились или не имеют доступных карт
+	while not _pending_draft_peers.is_empty():
+		var candidate_peer := _pending_draft_peers[0]
+		if Network.get_player_info(candidate_peer) == null:
+			_pending_draft_peers.remove_at(0)
+			_draft_order.erase(candidate_peer)
+			continue
+
+		var tank := _get_tank_by_peer_id(candidate_peer)
+		var offer_count := maxi(1, Game.rules.initial_draft_count)
+		var offer := CardDatabase.generate_draft_offer(tank.build if tank else null, offer_count)
+		if offer.is_empty():
+			_pending_draft_peers.remove_at(0)
+			continue
+
+		_draft_active_peer = candidate_peer
+		for card in offer:
+			_draft_current_offer_ids.append(card.id)
+		break
+
+	if _draft_active_peer == -1:
+		s2c_close_all_drafts.rpc()
+		_server_start_countdown()
+		return
+
+	_draft_turn_token += 1
+	var queue_entries := _build_draft_queue_entries()
+	s2c_draft_turn_started.rpc(
+		_draft_active_peer,
+		_draft_current_offer_ids.duplicate(),
+		queue_entries,
+		_draft_pick_history.duplicate(true),
+		_draft_was_all_draft,
+		last_round_winner_id
+	)
+
+func _server_draft_bot(player: PlayerInfo) -> CardDefinition:
+	if not spawned_tanks_container:
+		return null
 	var tank := spawned_tanks_container.get_node_or_null("Tank_%d" % player.peer_id) as Tank
 	if tank == null or tank.net_sync == null:
-		return
+		return null
 	if tank.net_sync.bot_brain == null:
 		tank.net_sync.bot_brain = TankBotController.new(tank, player.bot_difficulty)
 	var card := tank.net_sync.bot_brain.choose_card()
 	if card:
 		tank.build.add_card(card)
-		if Network.is_multiplayer_active():
-			tank.net_sync.s2c_card_added.rpc(card.id)
-
-func _server_auto_pick_card_for_peer(peer_id: int) -> CardDefinition:
-	if not spawned_tanks_container:
-		return null
-	var tank := spawned_tanks_container.get_node_or_null("Tank_%d" % peer_id) as Tank
-	if tank == null or tank.build == null:
-		return null
-
-	var offer := CardDatabase.generate_draft_offer(tank.build, 1)
-	if offer.is_empty():
-		return null
-
-	var card: CardDefinition = offer[0]
-	tank.build.add_card(card)
-	if tank.net_sync:
 		if tank.stats:
 			tank.net_sync.synced_tank_scale = tank.stats.tank_scale
 		if Network.is_multiplayer_active():
-			tank.net_sync.s2c_card_added.rpc(card.id, true)
+			tank.net_sync.s2c_card_added.rpc(card.id)
 	return card
 
-func _server_handle_draft_timeout() -> void:
+func _server_apply_draft_pick(peer_id: int, card_id: String) -> bool:
 	if not _is_server() or current_state != State.DRAFT:
-		return
+		return false
+	if _draft_turn_locked or peer_id != _draft_active_peer:
+		return false
 
-	var timed_out_peers := _pending_draft_peers.duplicate()
-	for peer_id in timed_out_peers:
-		_server_auto_pick_card_for_peer(peer_id)
+	var card_index := _draft_current_offer_ids.find(card_id)
+	if card_index == -1:
+		return false
 
-	_server_force_finish_draft()
+	var card_def := CardDatabase.get_card(card_id)
+	if card_def == null:
+		return false
 
-func _on_peer_disconnected(peer_id: int) -> void:
-	if not _is_server() or current_state != State.DRAFT:
-		return
-	if not _pending_draft_peers.has(peer_id):
-		return
+	var tank := _get_tank_by_peer_id(peer_id)
+	if tank and tank.build:
+		tank.build.add_card(card_def)
+		if tank.net_sync:
+			if tank.stats:
+				tank.net_sync.synced_tank_scale = tank.stats.tank_scale
+			if Network.is_multiplayer_active():
+				tank.net_sync.s2c_card_added.rpc(card_id, true)
 
+	_draft_turn_locked = true
 	_pending_draft_peers.erase(peer_id)
-	if _pending_draft_peers.is_empty():
-		_draft_timer = 0.0
-		_draft_last_broadcast_sec = -1
-		s2c_close_all_drafts.rpc()
-		_server_start_countdown()
+	_draft_pick_history.append(_make_pick_history_entry(peer_id, card_id))
+
+	var has_more_turns := not _pending_draft_peers.is_empty()
+	var queue_entries := _build_draft_queue_entries()
+	s2c_draft_card_picked.rpc(
+		peer_id,
+		card_id,
+		card_index,
+		_draft_pick_history.duplicate(true),
+		queue_entries,
+		has_more_turns
+	)
+
+	var expected_token := _draft_turn_token
+	if draft_reveal_delay_sec <= 0.0:
+		_server_advance_after_pick(expected_token)
+	else:
+		get_tree().create_timer(draft_reveal_delay_sec).timeout.connect(func():
+			_server_advance_after_pick(expected_token)
+		)
+	return true
+
+func _server_advance_after_pick(expected_token: int) -> void:
+	if not _is_server() or current_state != State.DRAFT:
+		return
+	if expected_token != _draft_turn_token:
+		return
+	_server_begin_next_draft_turn()
 
 func _server_force_finish_draft() -> void:
 	if current_state != State.DRAFT:
 		return
-	_pending_draft_peers.clear()
-	_draft_timer = 0.0
-	_draft_last_broadcast_sec = -1
+	_reset_draft_state()
 	s2c_close_all_drafts.rpc()
 	_server_start_countdown()
 
-@rpc("any_peer", "reliable")
-func c2s_report_draft_chosen(_card_id: String) -> void:
+func _on_peer_disconnected(peer_id: int) -> void:
 	if not _is_server() or current_state != State.DRAFT:
 		return
-
-	var sender_id := multiplayer.get_remote_sender_id()
-	if not _pending_draft_peers.has(sender_id):
+	if not _pending_draft_peers.has(peer_id) and peer_id != _draft_active_peer:
 		return
-	_pending_draft_peers.erase(sender_id)
 
-	# Если все драфтующие сделали выбор, запускаем раунд
-	if _pending_draft_peers.is_empty():
-		_draft_timer = 0.0
-		_draft_last_broadcast_sec = -1
-		s2c_close_all_drafts.rpc()
-		_server_start_countdown()
+	var was_active := (peer_id == _draft_active_peer)
+	_pending_draft_peers.erase(peer_id)
+	_draft_order.erase(peer_id)
+
+	if was_active:
+		_draft_turn_token += 1
+		_draft_turn_locked = false
+		_server_begin_next_draft_turn()
+	else:
+		s2c_draft_queue_updated.rpc(_build_draft_queue_entries(), _draft_pick_history.duplicate(true))
+
+func _build_draft_queue_entries() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	for peer_id in _draft_order:
+		var status := "done"
+		if peer_id == _draft_active_peer and _pending_draft_peers.has(peer_id):
+			status = "active"
+		elif _pending_draft_peers.has(peer_id):
+			status = "waiting"
+		entries.append({
+			"peer_id": peer_id,
+			"player_name": _get_player_display_name(peer_id),
+			"color": _get_player_color(peer_id),
+			"status": status,
+			"is_bot": false
+		})
+	return entries
+
+func _make_pick_history_entry(peer_id: int, card_id: String) -> Dictionary:
+	var info := Network.get_player_info(peer_id)
+	return {
+		"peer_id": peer_id,
+		"player_name": _get_player_display_name(peer_id),
+		"color": _get_player_color(peer_id),
+		"card_id": card_id,
+		"is_bot": info.is_bot if info else false
+	}
+
+func _get_player_display_name(peer_id: int) -> String:
+	var info := Network.get_player_info(peer_id)
+	if info and not info.player_name.is_empty():
+		return info.player_name
+	return "Player %d" % peer_id
+
+func _get_player_color(peer_id: int) -> Color:
+	var tank := _get_tank_by_peer_id(peer_id)
+	if tank:
+		return tank.team_color
+	var info := Network.get_player_info(peer_id)
+	var idx: int = (info.team_id - 1) if (info and info.team_id > 0) else absi(peer_id)
+	return TestSandbox.TEAM_COLORS[idx % TestSandbox.TEAM_COLORS.size()]
+
+func _get_tank_by_peer_id(peer_id: int) -> Tank:
+	if spawned_tanks_container:
+		return spawned_tanks_container.get_node_or_null("Tank_%d" % peer_id) as Tank
+	return null
+
+@rpc("any_peer", "reliable")
+func c2s_choose_draft_card(card_id: String) -> void:
+	if not _is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id == 0:
+		sender_id = _get_unique_id()
+	_server_apply_draft_pick(sender_id, card_id)
+
+@rpc("any_peer", "reliable")
+func c2s_draft_hover(card_index: int) -> void:
+	if not _is_server() or current_state != State.DRAFT or _draft_turn_locked:
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id == 0:
+		sender_id = _get_unique_id()
+	if sender_id != _draft_active_peer:
+		return
+	if card_index < -1 or card_index >= _draft_current_offer_ids.size():
+		return
+	s2c_draft_hover_changed.rpc(sender_id, card_index)
 
 func _server_start_countdown() -> void:
 	current_state = State.COUNTDOWN
 	Game.set_match_state("COUNTDOWN")
-	_draft_timer = 0.0
-	_draft_last_broadcast_sec = -1
 
 	# Спавним/расставляем и сбрасываем танки перед раундом
 	_server_reset_and_place_tanks()
@@ -483,6 +634,7 @@ func _server_reset_and_place_tanks() -> void:
 		s2c_reset_and_place_tanks(spawns)
 
 func _server_start_combat() -> void:
+	_reset_draft_state()
 	current_state = State.PLAYING
 	Game.set_match_state("PLAYING")
 
@@ -501,17 +653,7 @@ func _process(delta: float) -> void:
 	if not _is_server():
 		return
 
-	if current_state == State.DRAFT:
-		if _draft_timer > 0.0:
-			_draft_timer = maxf(0.0, _draft_timer - delta)
-			var sec_left := int(ceil(_draft_timer))
-			if sec_left != _draft_last_broadcast_sec:
-				_draft_last_broadcast_sec = sec_left
-				s2c_draft_timer_tick.rpc(sec_left)
-			if _draft_timer <= 0.0:
-				_server_handle_draft_timeout()
-
-	elif current_state == State.COUNTDOWN:
+	if current_state == State.COUNTDOWN:
 		_countdown_timer += delta
 		if _countdown_timer >= 1.0:
 			_countdown_timer = 0.0
@@ -688,7 +830,14 @@ func s2c_match_started(rules_dict: Dictionary) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 @rpc("authority", "reliable", "call_local")
-func s2c_start_draft(eligible_peer_ids: Array) -> void:
+func s2c_draft_turn_started(
+	active_peer_id: int,
+	offer_card_ids: Array,
+	queue_entries: Array,
+	pick_history: Array,
+	all_draft: bool,
+	round_winner_id: int
+) -> void:
 	current_state = State.DRAFT
 	Game.set_match_state("DRAFT")
 	_set_all_tanks_frozen(true)
@@ -696,72 +845,127 @@ func s2c_start_draft(eligible_peer_ids: Array) -> void:
 		lobby.close_lobby()
 	_hide_all_overlays()
 
-	var init_sec := int(ceil(maxf(0.0, Game.rules.draft_timeout_sec)))
+	_last_sent_hover_index = -2
 	var my_id := _get_unique_id()
-	if eligible_peer_ids.has(my_id):
-		# Локальный игрок драфтит
-		var my_tank := _get_local_tank()
-		if card_draft and my_tank:
-			card_draft.open_draft(my_tank)
-			if init_sec > 0:
-				card_draft.set_countdown_seconds(init_sec)
-			if not card_draft.card_selected.is_connected(_on_card_draft_selected):
-				card_draft.card_selected.connect(_on_card_draft_selected, CONNECT_ONE_SHOT)
-	else:
-		# Локальный игрок победил и ожидает
-		if _pnl_waiting_draft:
-			_update_waiting_draft_label(init_sec)
-			_pnl_waiting_draft.visible = true
+	var is_local_turn := (active_peer_id == my_id)
+	var is_round_winner := false
+	if not all_draft and round_winner_id != -1:
+		var my_info := Network.get_player_info(my_id)
+		if Game.rules.is_team_mode:
+			is_round_winner = (my_info != null and my_info.team_id == round_winner_id)
+		else:
+			is_round_winner = (my_id == round_winner_id)
 
-@rpc("authority", "unreliable", "call_local")
-func s2c_draft_timer_tick(seconds_left: int) -> void:
-	if current_state != State.DRAFT:
-		return
-	if card_draft and card_draft.visible:
-		card_draft.set_countdown_seconds(seconds_left)
-	if _pnl_waiting_draft and _pnl_waiting_draft.visible:
-		_update_waiting_draft_label(seconds_left)
+	var offer: Array[CardDefinition] = []
+	for cid in offer_card_ids:
+		var card := CardDatabase.get_card(String(cid))
+		if card:
+			offer.append(card)
 
-func _update_waiting_draft_label(seconds_left: int) -> void:
-	if not _lbl_waiting_draft:
-		return
-	if seconds_left > 0:
-		_lbl_waiting_draft.text = "Вы победили в раунде!\nОжидание выбора способностей проигравшими... (%d с)" % seconds_left
-	else:
-		_lbl_waiting_draft.text = "Вы победили в раунде!\nОжидание выбора способностей проигравшими соперниками..."
+	var active_name := _get_player_display_name(active_peer_id)
+	var active_color := _get_player_color(active_peer_id)
+	for entry in queue_entries:
+		if entry is Dictionary and int(entry.get("peer_id", -1)) == active_peer_id:
+			active_name = String(entry.get("player_name", active_name))
+			active_color = entry.get("color", active_color)
+			break
+
+	var active_tank := _get_tank_by_peer_id(active_peer_id)
+	if card_draft:
+		if not card_draft.turn_card_picked.is_connected(_on_card_draft_turn_picked):
+			card_draft.turn_card_picked.connect(_on_card_draft_turn_picked)
+		if not card_draft.card_hovered.is_connected(_on_card_draft_hovered):
+			card_draft.card_hovered.connect(_on_card_draft_hovered)
+
+		card_draft.open_turn_draft({
+			"active_peer_id": active_peer_id,
+			"active_player_name": active_name,
+			"active_player_color": active_color,
+			"local_peer_id": my_id,
+			"is_local_turn": is_local_turn,
+			"is_round_winner": is_round_winner,
+			"target_tank": active_tank,
+			"offer": offer,
+			"queue_entries": queue_entries,
+			"pick_history": pick_history,
+		})
 
 @rpc("authority", "reliable", "call_local")
-func s2c_close_all_drafts() -> void:
+func s2c_draft_hover_changed(active_peer_id: int, card_index: int) -> void:
+	if current_state != State.DRAFT or not card_draft or not card_draft.visible:
+		return
+	# Локальный активный игрок и так видит своё наведение напрямую
+	if active_peer_id == _get_unique_id():
+		return
+	card_draft.set_remote_hover(card_index)
+
+@rpc("authority", "reliable", "call_local")
+func s2c_draft_card_picked(
+	picker_peer_id: int,
+	card_id: String,
+	card_index: int,
+	pick_history: Array,
+	queue_entries: Array,
+	has_more_turns: bool
+) -> void:
+	if current_state != State.DRAFT or not card_draft:
+		return
+	var card_def := CardDatabase.get_card(card_id)
+	var picker_name := _get_player_display_name(picker_peer_id)
+	var picker_color := _get_player_color(picker_peer_id)
+	for entry in pick_history:
+		if entry is Dictionary and int(entry.get("peer_id", -1)) == picker_peer_id:
+			picker_name = String(entry.get("player_name", picker_name))
+			picker_color = entry.get("color", picker_color)
+	card_draft.show_picked_card(card_index, picker_name, picker_color, card_def, queue_entries, pick_history, has_more_turns)
+
+@rpc("authority", "reliable", "call_local")
+func s2c_draft_queue_updated(queue_entries: Array, pick_history: Array) -> void:
+	if current_state != State.DRAFT or not card_draft or not card_draft.visible:
+		return
+	card_draft.update_queue_and_history(queue_entries, pick_history)
+
+func _close_local_draft() -> void:
 	if card_draft:
-		if card_draft.card_selected.is_connected(_on_card_draft_selected):
-			card_draft.card_selected.disconnect(_on_card_draft_selected)
+		if card_draft.turn_card_picked.is_connected(_on_card_draft_turn_picked):
+			card_draft.turn_card_picked.disconnect(_on_card_draft_turn_picked)
+		if card_draft.card_hovered.is_connected(_on_card_draft_hovered):
+			card_draft.card_hovered.disconnect(_on_card_draft_hovered)
 		if card_draft.visible:
 			card_draft.close_draft()
 	if _pnl_waiting_draft:
 		_pnl_waiting_draft.visible = false
 
-func _on_card_draft_selected(card_def: CardDefinition) -> void:
-	if current_state != State.DRAFT:
+@rpc("authority", "reliable", "call_local")
+func s2c_close_all_drafts() -> void:
+	_close_local_draft()
+
+func _on_card_draft_turn_picked(_card_index: int, card_def: CardDefinition) -> void:
+	if current_state != State.DRAFT or card_def == null:
 		return
 	if _is_server():
-		_pending_draft_peers.erase(_get_unique_id())
-		if _pending_draft_peers.is_empty():
-			_draft_timer = 0.0
-			_draft_last_broadcast_sec = -1
-			s2c_close_all_drafts.rpc()
-			_server_start_countdown()
+		_server_apply_draft_pick(_get_unique_id(), card_def.id)
 	else:
-		c2s_report_draft_chosen.rpc_id(1, card_def.id)
+		c2s_choose_draft_card.rpc_id(1, card_def.id)
+
+func _on_card_draft_hovered(card_index: int) -> void:
+	if current_state != State.DRAFT:
+		return
+	if card_index == _last_sent_hover_index:
+		return
+	_last_sent_hover_index = card_index
+	if _is_server():
+		if not _draft_turn_locked and _draft_active_peer == _get_unique_id():
+			s2c_draft_hover_changed.rpc(_draft_active_peer, card_index)
+	else:
+		c2s_draft_hover.rpc_id(1, card_index)
 
 @rpc("authority", "unreliable", "call_local")
 func s2c_countdown_tick(value: int) -> void:
 	current_state = State.COUNTDOWN
 	Game.set_match_state("COUNTDOWN")
 	_set_all_tanks_frozen(true)
-	if card_draft:
-		card_draft.close_draft()
-	if _pnl_waiting_draft:
-		_pnl_waiting_draft.visible = false
+	_close_local_draft()
 	if _pnl_round_end:
 		_pnl_round_end.visible = false
 
@@ -828,10 +1032,9 @@ func s2c_match_ended(winner_id: int, is_team: bool) -> void:
 	match_ended.emit(winner_id, is_team)
 
 	_stop_spectating()
+	_close_local_draft()
 	if _pnl_round_end:
 		_pnl_round_end.visible = false
-	if _pnl_waiting_draft:
-		_pnl_waiting_draft.visible = false
 
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -935,6 +1138,8 @@ func _on_btn_rematch_pressed() -> void:
 		rematch_started.emit()
 
 func _on_btn_lobby_pressed() -> void:
+	_reset_draft_state()
+	_close_local_draft()
 	_pnl_match_end.visible = false
 	current_state = State.IDLE
 	Game.reset_match()

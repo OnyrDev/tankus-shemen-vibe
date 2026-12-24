@@ -1,7 +1,6 @@
-[gd_scene format=3 uid="uid://lobbyscreen_tankus_01"]
+[gd_scene format=3 uid="uid://ckvrxe67k4tdh"]
 
-[ext_resource type="Script" path="res://lobby/lobby_screen.gd" id="1_screen"]
-
+[ext_resource type="Script" uid="uid://d4chfd273k8f" path="res://lobby/lobby_screen.gd" id="1_screen"]
 [ext_resource type="PackedScene" path="res://tank/tank_visuals.tscn" id="2_visuals"]
 
 [sub_resource type="Environment" id="Environment_lobby"]
@@ -47,7 +46,7 @@ corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
-[node name="LobbyScreen" type="Control"]
+[node name="LobbyScreen" type="Control" unique_id=148394170]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -56,51 +55,51 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_screen")
 
-[node name="Showroom3D" type="Node3D" parent="."]
+[node name="Showroom3D" type="Node3D" parent="." unique_id=1293218954]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="Showroom3D"]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="Showroom3D" unique_id=1725804485]
 environment = SubResource("Environment_lobby")
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="Showroom3D"]
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="Showroom3D" unique_id=829321376]
 transform = Transform3D(0.707107, -0.5, 0.5, 0, 0.707107, 0.707107, -0.707107, -0.5, 0.5, 0, 6, 0)
 light_color = Color(0.85, 0.92, 1, 1)
 light_energy = 0.9
 shadow_enabled = true
 
-[node name="SpotLight3D" type="SpotLight3D" parent="Showroom3D"]
+[node name="SpotLight3D" type="SpotLight3D" parent="Showroom3D" unique_id=1613138077]
 transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 4.5, 0)
 light_color = Color(0, 0.85, 1, 1)
 light_energy = 2.2
 spot_range = 8.0
 spot_angle = 42.0
 
-[node name="OmniLightAccent" type="OmniLight3D" parent="Showroom3D"]
+[node name="OmniLightAccent" type="OmniLight3D" parent="Showroom3D" unique_id=102064927]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1, -2)
 light_color = Color(1, 0.45, 0.15, 1)
 light_energy = 1.5
 omni_range = 6.0
 
-[node name="Platform" type="Node3D" parent="Showroom3D"]
+[node name="Platform" type="Node3D" parent="Showroom3D" unique_id=1524810304]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0, 0)
 
-[node name="PedestalMesh" type="MeshInstance3D" parent="Showroom3D/Platform"]
+[node name="PedestalMesh" type="MeshInstance3D" parent="Showroom3D/Platform" unique_id=252566196]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.125, 0)
 mesh = SubResource("CylinderMesh_pedestal")
 
-[node name="NeonRim" type="MeshInstance3D" parent="Showroom3D/Platform"]
+[node name="NeonRim" type="MeshInstance3D" parent="Showroom3D/Platform" unique_id=2003233807]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
 mesh = SubResource("CylinderMesh_neon_rim")
 
-[node name="ShowroomTank" parent="Showroom3D" instance=ExtResource("2_visuals")]
-position = Vector3(1.2, 0.02, 0)
+[node name="ShowroomTank" parent="Showroom3D" unique_id=712135087 instance=ExtResource("2_visuals")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0.02, 0)
 
-[node name="Camera3D" type="Camera3D" parent="Showroom3D"]
+[node name="Camera3D" type="Camera3D" parent="Showroom3D" unique_id=718398581]
 transform = Transform3D(0.852869, 0.126084, 0.506692, 0, 0.97042, -0.241424, -0.522123, 0.205903, 0.827641, 3.6, 1.45, 3.3)
 fov = 48.0
 
-[node name="UILayer" type="CanvasLayer" parent="."]
+[node name="UILayer" type="CanvasLayer" parent="." unique_id=55946893]
 
-[node name="BackgroundTint" type="ColorRect" parent="UILayer"]
+[node name="BackgroundTint" type="ColorRect" parent="UILayer" unique_id=847055849]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -109,7 +108,7 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.03, 0.04, 0.06, 0.4)
 
-[node name="Margin" type="MarginContainer" parent="UILayer"]
+[node name="Margin" type="MarginContainer" parent="UILayer" unique_id=1230294796]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -120,179 +119,180 @@ theme_override_constants/margin_top = 24
 theme_override_constants/margin_right = 32
 theme_override_constants/margin_bottom = 24
 
-[node name="VBox" type="VBoxContainer" parent="UILayer/Margin"]
+[node name="VBox" type="VBoxContainer" parent="UILayer/Margin" unique_id=1306959867]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Header" type="VBoxContainer" parent="UILayer/Margin/VBox"]
+[node name="Header" type="VBoxContainer" parent="UILayer/Margin/VBox" unique_id=507097473]
 layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="LblHeader" type="Label" parent="UILayer/Margin/VBox/Header"]
+[node name="LblHeader" type="Label" parent="UILayer/Margin/VBox/Header" unique_id=375494791]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.2, 0.85, 1, 1)
 theme_override_font_sizes/font_size = 28
 text = "TANKUS // СЕТЕВОЕ ЛОББИ"
 
-[node name="LblStatus" type="Label" parent="UILayer/Margin/VBox/Header"]
+[node name="LblStatus" type="Label" parent="UILayer/Margin/VBox/Header" unique_id=1582514438]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.4, 0.85, 0.45, 1)
 theme_override_font_sizes/font_size = 14
 text = "Статус: Ожидание игроков..."
 
-[node name="HSeparator1" type="HSeparator" parent="UILayer/Margin/VBox"]
+[node name="HSeparator1" type="HSeparator" parent="UILayer/Margin/VBox" unique_id=972016716]
 layout_mode = 2
 
-[node name="MainContent" type="HBoxContainer" parent="UILayer/Margin/VBox"]
+[node name="MainContent" type="HBoxContainer" parent="UILayer/Margin/VBox" unique_id=180943829]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 20
 
-[node name="LeftPanel" type="PanelContainer" parent="UILayer/Margin/VBox/MainContent"]
+[node name="LeftPanel" type="PanelContainer" parent="UILayer/Margin/VBox/MainContent" unique_id=1267553823]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
-[node name="Margin" type="MarginContainer" parent="UILayer/Margin/VBox/MainContent/LeftPanel"]
+[node name="Margin" type="MarginContainer" parent="UILayer/Margin/VBox/MainContent/LeftPanel" unique_id=1247770965]
 layout_mode = 2
 theme_override_constants/margin_left = 18
 theme_override_constants/margin_top = 14
 theme_override_constants/margin_right = 18
 theme_override_constants/margin_bottom = 14
 
-[node name="VBox" type="VBoxContainer" parent="UILayer/Margin/VBox/MainContent/LeftPanel/Margin"]
+[node name="VBox" type="VBoxContainer" parent="UILayer/Margin/VBox/MainContent/LeftPanel/Margin" unique_id=336901273]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="LblPlayersHeader" type="Label" parent="UILayer/Margin/VBox/MainContent/LeftPanel/Margin/VBox"]
+[node name="LblPlayersHeader" type="Label" parent="UILayer/Margin/VBox/MainContent/LeftPanel/Margin/VBox" unique_id=707029110]
 layout_mode = 2
 theme_override_colors/font_color = Color(0, 0.85, 1, 1)
 theme_override_font_sizes/font_size = 16
 text = "👥 УЧАСТНИКИ МАТЧА"
 
-[node name="HSeparator" type="HSeparator" parent="UILayer/Margin/VBox/MainContent/LeftPanel/Margin/VBox"]
+[node name="HSeparator" type="HSeparator" parent="UILayer/Margin/VBox/MainContent/LeftPanel/Margin/VBox" unique_id=285261493]
 layout_mode = 2
 
-[node name="PlayerScroll" type="ScrollContainer" parent="UILayer/Margin/VBox/MainContent/LeftPanel/Margin/VBox"]
+[node name="PlayerScroll" type="ScrollContainer" parent="UILayer/Margin/VBox/MainContent/LeftPanel/Margin/VBox" unique_id=977595140]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="PlayerList" type="VBoxContainer" parent="UILayer/Margin/VBox/MainContent/LeftPanel/Margin/VBox/PlayerScroll"]
+[node name="PlayerList" type="VBoxContainer" parent="UILayer/Margin/VBox/MainContent/LeftPanel/Margin/VBox/PlayerScroll" unique_id=1198050495]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="RightPanel" type="PanelContainer" parent="UILayer/Margin/VBox/MainContent"]
+[node name="RightPanel" type="PanelContainer" parent="UILayer/Margin/VBox/MainContent" unique_id=916972822]
 custom_minimum_size = Vector2(400, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
-[node name="Margin" type="MarginContainer" parent="UILayer/Margin/VBox/MainContent/RightPanel"]
+[node name="Margin" type="MarginContainer" parent="UILayer/Margin/VBox/MainContent/RightPanel" unique_id=1062708572]
 layout_mode = 2
 theme_override_constants/margin_left = 18
 theme_override_constants/margin_top = 14
 theme_override_constants/margin_right = 18
 theme_override_constants/margin_bottom = 14
 
-[node name="HostSettings" type="VBoxContainer" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin"]
+[node name="HostSettings" type="VBoxContainer" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin" unique_id=553237996]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="LblSettingsHeader" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings"]
+[node name="LblSettingsHeader" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings" unique_id=1242218042]
 layout_mode = 2
 theme_override_colors/font_color = Color(0, 0.85, 1, 1)
 theme_override_font_sizes/font_size = 16
 text = "⚙️ НАСТРОЙКИ МАТЧА"
 
-[node name="HSeparator" type="HSeparator" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings"]
+[node name="HSeparator" type="HSeparator" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings" unique_id=1692655689]
 layout_mode = 2
 
-[node name="GridSettings" type="GridContainer" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings"]
+[node name="GridSettings" type="GridContainer" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings" unique_id=1778385345]
 layout_mode = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 10
 columns = 2
 
-[node name="LblMode" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings"]
+[node name="LblMode" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings" unique_id=2063586229]
 layout_mode = 2
 text = "Режим игры:"
 
-[node name="OptGameMode" type="OptionButton" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings"]
+[node name="OptGameMode" type="OptionButton" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings" unique_id=1605066316]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="LblTargetWins" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings"]
+[node name="LblTargetWins" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings" unique_id=323654514]
 layout_mode = 2
 text = "Побед до выигрыша:"
 
-[node name="OptTargetWins" type="OptionButton" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings"]
+[node name="OptTargetWins" type="OptionButton" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings" unique_id=15467256]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="LblTeamCount" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings"]
+[node name="LblTeamCount" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings" unique_id=1300351159]
 layout_mode = 2
 text = "Число команд:"
 
-[node name="OptTeamCount" type="OptionButton" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings"]
+[node name="OptTeamCount" type="OptionButton" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings" unique_id=109014923]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="LblFriendlyFire" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings"]
+[node name="LblFriendlyFire" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings" unique_id=811027718]
 layout_mode = 2
 text = "Огонь по своим:"
 
-[node name="ChkFriendlyFire" type="CheckBox" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings"]
+[node name="ChkFriendlyFire" type="CheckBox" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings" unique_id=1530740573]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="LblAdminPanel" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings"]
+[node name="LblAdminPanel" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings" unique_id=67096251]
 layout_mode = 2
 text = "Админ-панель (F3):"
 
-[node name="ChkAdminPanel" type="CheckBox" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings"]
+[node name="ChkAdminPanel" type="CheckBox" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings" unique_id=969944826]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="LblBotCount" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings"]
+[node name="LblBotCount" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings" unique_id=1347534814]
 layout_mode = 2
 text = "Боты:"
 
-[node name="OptBotCount" type="OptionButton" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings"]
+[node name="OptBotCount" type="OptionButton" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings" unique_id=22499838]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="LblBotDifficulty" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings"]
+[node name="LblBotDifficulty" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings" unique_id=270539481]
 layout_mode = 2
 text = "Сложность ботов:"
 
-[node name="OptBotDifficulty" type="OptionButton" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings"]
+[node name="OptBotDifficulty" type="OptionButton" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings" unique_id=2113607725]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="LblMap" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings"]
+[node name="LblMap" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings" unique_id=409933864]
 layout_mode = 2
 text = "Арены:"
 
-[node name="LblMapRotation" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings"]
+[node name="LblMapRotation" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings/GridSettings" unique_id=794754900]
 layout_mode = 2
 text = "Случайно, без повторов подряд"
 
-[node name="LblBotHint" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings"]
+[node name="LblBotHint" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings" unique_id=1041797884]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
-text = "Добавьте ботов, чтобы играть одному.\nЛюди занимают места ботов при автозаполнении."
+text = "Добавьте ботов, чтобы играть одному.
+Люди занимают места ботов при автозаполнении."
 autowrap_mode = 3
 
-[node name="LblHostOnlyHint" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings"]
+[node name="LblHostOnlyHint" type="Label" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings" unique_id=1498585314]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -300,47 +300,55 @@ theme_override_colors/font_color = Color(0.65, 0.75, 0.85, 1)
 theme_override_font_sizes/font_size = 12
 text = "* Настройки матча определяет хост комнаты"
 
-[node name="Spacer" type="Control" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings"]
+[node name="Spacer" type="Control" parent="UILayer/Margin/VBox/MainContent/RightPanel/Margin/HostSettings" unique_id=1941050163]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="Footer" type="PanelContainer" parent="UILayer/Margin/VBox"]
+[node name="Footer" type="PanelContainer" parent="UILayer/Margin/VBox" unique_id=1660398906]
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
-[node name="Margin" type="MarginContainer" parent="UILayer/Margin/VBox/Footer"]
+[node name="Margin" type="MarginContainer" parent="UILayer/Margin/VBox/Footer" unique_id=1052364438]
 layout_mode = 2
 theme_override_constants/margin_left = 16
 theme_override_constants/margin_top = 10
 theme_override_constants/margin_right = 16
 theme_override_constants/margin_bottom = 10
 
-[node name="HBox" type="HBoxContainer" parent="UILayer/Margin/VBox/Footer/Margin"]
+[node name="HBox" type="HBoxContainer" parent="UILayer/Margin/VBox/Footer/Margin" unique_id=623233766]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="LblName" type="Label" parent="UILayer/Margin/VBox/Footer/Margin/HBox"]
+[node name="LblName" type="Label" parent="UILayer/Margin/VBox/Footer/Margin/HBox" unique_id=899326698]
 layout_mode = 2
 text = "Ваш ник:"
 
-[node name="LineEditName" type="LineEdit" parent="UILayer/Margin/VBox/Footer/Margin/HBox"]
+[node name="LineEditName" type="LineEdit" parent="UILayer/Margin/VBox/Footer/Margin/HBox" unique_id=1175163630]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(160, 0)
 layout_mode = 2
 text = "Player"
 
-[node name="BtnReady" type="Button" parent="UILayer/Margin/VBox/Footer/Margin/HBox"]
+[node name="BtnReady" type="Button" parent="UILayer/Margin/VBox/Footer/Margin/HBox" unique_id=8370368]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(160, 42)
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
 text = "Я ГОТОВ!"
 
-[node name="Spacer" type="Control" parent="UILayer/Margin/VBox/Footer/Margin/HBox"]
+[node name="BtnInviteSteam" type="Button" parent="UILayer/Margin/VBox/Footer/Margin/HBox" unique_id=1498123401]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(190, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "🎮 ПРИГЛАСИТЬ ДРУГА"
+
+[node name="Spacer" type="Control" parent="UILayer/Margin/VBox/Footer/Margin/HBox" unique_id=2049477820]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="BtnStartMatch" type="Button" parent="UILayer/Margin/VBox/Footer/Margin/HBox"]
+[node name="BtnStartMatch" type="Button" parent="UILayer/Margin/VBox/Footer/Margin/HBox" unique_id=1078744603]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(210, 42)
 layout_mode = 2
@@ -348,7 +356,7 @@ theme_override_colors/font_color = Color(0.2, 1, 0.4, 1)
 theme_override_font_sizes/font_size = 16
 text = "⚔️ НАЧАТЬ МАТЧ"
 
-[node name="BtnLeaveLobby" type="Button" parent="UILayer/Margin/VBox/Footer/Margin/HBox"]
+[node name="BtnLeaveLobby" type="Button" parent="UILayer/Margin/VBox/Footer/Margin/HBox" unique_id=1235775591]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(160, 42)
 layout_mode = 2

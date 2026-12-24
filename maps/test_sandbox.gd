@@ -53,6 +53,10 @@ func _ready() -> void:
 
 	if pause_menu:
 		pause_menu.respawn_requested.connect(_respawn_all)
+		pause_menu.resumed.connect(func():
+			if card_draft and card_draft.visible:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		)
 		pause_menu.open_lan_requested.connect(func():
 			if Network.is_multiplayer_active() or Network.is_host:
 				get_tree().change_scene_to_file("res://lobby/lobby_screen.tscn")
@@ -215,15 +219,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_ESCAPE:
 			if pause_menu and pause_menu.is_open():
 				pause_menu.handle_cancel()
-				if card_draft and card_draft.visible:
-					Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 				get_viewport().set_input_as_handled()
 				return
 			if card_draft and card_draft.visible:
-				if not Game.is_in_match:
+				if card_draft.is_match_draft():
+					if pause_menu:
+						pause_menu.open()
+						get_viewport().set_input_as_handled()
+						return
+				else:
 					card_draft.close_draft()
-				get_viewport().set_input_as_handled()
-				return
+					get_viewport().set_input_as_handled()
+					return
 			if lan_menu and lan_menu.visible:
 				lan_menu.set_menu_visible(false)
 				get_viewport().set_input_as_handled()
@@ -238,7 +245,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 		elif event.keycode == KEY_F1 or event.keycode == KEY_BACKSPACE:
 			_respawn_all()
-		elif event.keycode == KEY_F2 and not Game.is_in_match:
+		elif event.keycode == KEY_F2:
+			if Game.is_in_match or (card_draft and card_draft.is_match_draft()):
+				return
 			if card_draft and _active_local_tank:
 				if card_draft.visible:
 					card_draft.close_draft()
@@ -359,9 +368,7 @@ func _server_spawn_tank_for_peer(peer_id: int) -> void:
 	var spawn_tf := _get_spawn_transform_for_peer(peer_id)
 	var team_col := TEAM_COLORS[slot % TEAM_COLORS.size()]
 
-	var on_died_cb := _on_spawned_tank_died.bind(t)
-	if not t.died.is_connected(on_died_cb):
-		t.died.connect(on_died_cb)
+	t.died.connect(func(killer): _on_tank_died(t, killer))
 
 	spawned_tanks.add_child(t, true)
 
@@ -372,9 +379,6 @@ func _server_spawn_tank_for_peer(peer_id: int) -> void:
 	if Game.rules.is_team_mode:
 		team_col = TEAM_COLORS[posmod(team - 1, TEAM_COLORS.size())]
 	t.setup_network(peer_id, team, team_col)
-
-func _on_spawned_tank_died(killer: Node, dead_tank: Tank) -> void:
-	_on_tank_died(dead_tank, killer)
 
 func _on_tank_died(dead_tank: Tank, _killer: Node) -> void:
 	if dead_tank.peer_id == Network.get_unique_id() and match_controller:
@@ -465,10 +469,6 @@ func _on_spawned_tank_entered(node: Node) -> void:
 			if id_str.is_valid_int():
 				t.peer_id = id_str.to_int()
 
-		var on_died_cb := _on_spawned_tank_died.bind(t)
-		if not t.died.is_connected(on_died_cb):
-			t.died.connect(on_died_cb)
-
 		await get_tree().process_frame
 		if is_instance_valid(t):
 			if t.peer_id == Network.get_unique_id():
@@ -507,25 +507,32 @@ func _on_lan_game_started() -> void:
 func _on_kill_volume_body_entered(body: Node3D) -> void:
 	if body is Tank:
 		var t := body as Tank
-		if not t.is_active:
-			return
 		t.fell_into_void.emit()
 
 		if Network.is_multiplayer_active():
 			if Network.is_server():
-				_handle_void_fall(t)
+				var spawn_tf := _get_spawn_transform_for_peer(t.peer_id)
+				_handle_void_fall(t, spawn_tf)
 		else:
-			_handle_void_fall(t)
+			if t == tank:
+				var spawn_tf := _get_spawn_transform_for_peer(1)
+				_handle_void_fall(t, spawn_tf)
+			elif t == dummy_tank:
+				var tf2 := _get_spawn_transform_for_peer(2)
+				_handle_void_fall(t, tf2)
+			else:
+				var spawn_tf := _get_spawn_transform_for_peer(t.peer_id if t.peer_id != 0 else 1)
+				_handle_void_fall(t, spawn_tf)
 
-func _handle_void_fall(t: Tank) -> void:
-	if not is_instance_valid(t) or not t.is_active:
+func _handle_void_fall(t: Tank, spawn_tf: Transform3D) -> void:
+	if not t or not t.is_active:
 		return
-	if t.health:
-		t.health.kill_environmental()
-	else:
-		t.is_active = false
-	if t == _active_local_tank and Game:
-		Game.shake_camera(0.35)
+	t.respawn(spawn_tf, false, 5.0)
+	if t == _active_local_tank:
+		if Game:
+			Game.shake_camera(0.25)
+		if camera and t.is_active:
+			camera.setup_target(t)
 
 func _respawn_tank() -> void:
 	if _active_local_tank:

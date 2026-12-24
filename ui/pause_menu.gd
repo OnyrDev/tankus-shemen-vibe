@@ -67,6 +67,7 @@ func _connect_signals() -> void:
 		chk_vsync.toggled.connect(_on_vsync_toggled)
 
 func open() -> void:
+	layer = 30
 	visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_show_main_view()

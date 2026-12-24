@@ -531,8 +531,8 @@ func s2c_card_added(card_id: String, apply_to_owner: bool = false) -> void:
 	if _is_server() or not _tank or not _tank.build:
 		return
 
-	# Локальный владелец уже добавил карту в локальном интерфейсе драфта, не дублируем
-	# (кроме серверного авто-пика по таймауту, когда apply_to_owner == true)
+	# В соло/debug режиме локальный владелец уже добавил карту локально;
+	# в серверно-авторитетном матчевом драфте сервер присылает apply_to_owner = true.
 	if _is_local_owner and not apply_to_owner:
 		return
 

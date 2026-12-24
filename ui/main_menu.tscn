@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://cmx8qnxuvh31c" path="res://ui/main_menu.gd" id="1_main_menu"]
 [ext_resource type="FontFile" uid="uid://dhle31g4i81py" path="res://assets/fonts/SouthGhetto.ttf" id="2_font_southghetto"]
-[ext_resource type="PackedScene" path="res://tank/tank_visuals.tscn" id="2_visuals"]
+[ext_resource type="PackedScene" uid="uid://bmx8lt0230ban" path="res://tank/tank_visuals.tscn" id="2_visuals"]
 [ext_resource type="Texture2D" uid="uid://dh2kib6lm13oo" path="res://assets/ui/main_menu_image.png" id="2_wk0pr"]
 
 [sub_resource type="Environment" id="Environment_menu"]
@@ -160,7 +160,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "▶  ПЕСОЧНИЦА"
+text = "▶  ОДИНОЧНЫЙ БОЙ (ТРЕНИРОВКА)"
 alignment = 0
 
 [node name="BtnLAN" type="Button" parent="UILayer/LeftMargin/VBox/MainButtons" unique_id=1648089723]
@@ -168,7 +168,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "🌐  СЕТЕВАЯ ИГРА (LAN)"
+text = "🌐  СЕТЕВАЯ ИГРА"
 alignment = 0
 
 [node name="BtnMap" type="Button" parent="UILayer/LeftMargin/VBox/MainButtons" unique_id=557174845]
@@ -301,7 +301,6 @@ text = "← Назад в меню"
 
 [node name="LANPanel" type="PanelContainer" parent="UILayer/ModalsContainer" unique_id=1799157947]
 unique_name_in_owner = true
-visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -325,7 +324,7 @@ theme_override_constants/separation = 10
 layout_mode = 2
 theme_override_colors/font_color = Color(0, 0.85, 1, 1)
 theme_override_font_sizes/font_size = 22
-text = "🌐 СЕТЕВАЯ ИГРА (LAN)"
+text = "🌐 СЕТЕВАЯ ИГРА"
 
 [node name="HSeparator" type="HSeparator" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox" unique_id=387172569]
 layout_mode = 2
@@ -344,8 +343,58 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "Player"
 
+[node name="HSeparatorSteam" type="HSeparator" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox" unique_id=1498123509]
+layout_mode = 2
+
+[node name="LblSteamTitle" type="Label" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox" unique_id=1498123510]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "🎮 STEAM МУЛЬТИПЛЕЕР"
+
+[node name="HBoxSteamHost" type="HBoxContainer" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox" unique_id=1498123501]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LblSteam" type="Label" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox/HBoxSteamHost" unique_id=1498123502]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "Лобби:"
+
+[node name="OptSteamPrivacy" type="OptionButton" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox/HBoxSteamHost" unique_id=1498123503]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BtnCreateSteam" type="Button" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox/HBoxSteamHost" unique_id=1498123504]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 36)
+layout_mode = 2
+text = "🎮 Создать в Steam"
+
+[node name="BtnRefreshSteam" type="Button" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox/HBoxSteamHost" unique_id=1498123505]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 36)
+layout_mode = 2
+text = "🔄 Steam лобби"
+
+[node name="HSeparatorLocal" type="HSeparator" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox" unique_id=1498123506]
+layout_mode = 2
+
+[node name="LblLocalTitle" type="Label" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox" unique_id=1498123507]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "📡 ЛОКАЛЬНЫЙ МУЛЬТИПЛЕЕР"
+
 [node name="HBoxHost" type="HBoxContainer" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox" unique_id=937195809]
 layout_mode = 2
+
+[node name="LblLocalRoom" type="Label" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox/HBoxHost" unique_id=1498123508]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "Комната:"
 
 [node name="LineServerName" type="LineEdit" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox/HBoxHost" unique_id=502481074]
 unique_name_in_owner = true
@@ -359,14 +408,6 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(180, 36)
 layout_mode = 2
 text = "🛡️ Создать сервер"
-
-[node name="ChkAllowAdmin" type="CheckBox" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox" unique_id=1899455327]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Разрешить админ-панель (F3) в сетевой игре"
-
-[node name="HSeparator2" type="HSeparator" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox" unique_id=1943964214]
-layout_mode = 2
 
 [node name="HBoxLANHeader" type="HBoxContainer" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox" unique_id=345763767]
 layout_mode = 2
@@ -382,34 +423,47 @@ custom_minimum_size = Vector2(110, 32)
 layout_mode = 2
 text = "🔄 Обновить"
 
-[node name="ScrollServers" type="ScrollContainer" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox" unique_id=24659679]
+[node name="ServersArea" type="Control" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox" unique_id=1498123511]
 custom_minimum_size = Vector2(0, 140)
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="ServerList" type="VBoxContainer" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox/ScrollServers" unique_id=1738571631]
+[node name="ScrollServers" type="ScrollContainer" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox/ServersArea" unique_id=24659679]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ServerList" type="VBoxContainer" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox/ServersArea/ScrollServers" unique_id=1738571631]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
-[node name="LblLANStatus" type="Label" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox" unique_id=1041324917]
+[node name="LblLANStatus" type="Label" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox/ServersArea" unique_id=1041324917]
 unique_name_in_owner = true
-layout_mode = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 theme_override_colors/font_color = Color(0.7, 0.8, 0.9, 1)
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 32
 text = "Поиск активных LAN серверов..."
-
-[node name="HSeparator3" type="HSeparator" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox" unique_id=911123986]
-layout_mode = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
 
 [node name="HBoxDirect" type="HBoxContainer" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox" unique_id=425394685]
 layout_mode = 2
 
 [node name="Lbl" type="Label" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox/HBoxDirect" unique_id=439843881]
-custom_minimum_size = Vector2(100, 0)
+custom_minimum_size = Vector2(155, 0)
 layout_mode = 2
-text = "Прямой IP:"
+text = "Подключиться по IP:"
 
 [node name="LineDirectIP" type="LineEdit" parent="UILayer/ModalsContainer/LANPanel/Margin/VBox/HBoxDirect" unique_id=1847723390]
 unique_name_in_owner = true

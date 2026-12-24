@@ -21,6 +21,7 @@ busses/default_bus_layout="res://default_bus_layout.tres"
 [autoload]
 
 Game="*res://autoload/game.gd"
+SteamService="*res://autoload/steam_service.gd"
 Network="*res://autoload/network.gd"
 MusicManager="*res://autoload/music_manager.gd"
 SoundManager="*res://autoload/sound_manager.gd"
@@ -323,8 +324,6 @@ pause={
 3d_physics/layer_2="Tanks"
 3d_physics/layer_3="Projectiles"
 3d_physics/layer_4="Props"
-3d_physics/layer_5="ShotSurfaces"
-3d_physics/layer_6="TankHitboxes"
 
 [physics]
 
